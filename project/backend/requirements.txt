@@ -1,0 +1,25 @@
+# Core Flask dependencies
+Flask==2.3.3
+Flask-CORS==4.0.0
+python-dotenv==1.0.0
+
+# Database
+SQLAlchemy==2.0.21
+
+# ML and Image Processing
+torch==2.0.1
+torchvision==0.15.2
+Pillow==10.0.1
+numpy==1.24.3
+
+# Vector Search
+faiss-cpu==1.7.4
+
+# File handling
+Werkzeug==2.3.7
+
+# Messaging (optional)
+twilio==8.9.1
+
+# Development
+pytest==7.4.2

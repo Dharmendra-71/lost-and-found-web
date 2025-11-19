@@ -1,0 +1,60 @@
+name: CI / Deploy
+
+on:
+  push:
+    branches: [ main ]
+
+env:
+  REGION: us-central1
+  BACKEND_SERVICE: lostfound-backend
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Build frontend
+        working-directory: project
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v1
+        with:
+          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+
+      - name: Configure gcloud project
+        run: |
+          gcloud config set project ${{ secrets.GCP_PROJECT }}
+
+      - name: Build and push backend image (Cloud Build)
+        run: |
+          gcloud builds submit --tag gcr.io/${{ secrets.GCP_PROJECT }}/$BACKEND_SERVICE:latest backend
+
+      - name: Deploy backend to Cloud Run
+        run: |
+          gcloud run deploy $BACKEND_SERVICE \
+            --image gcr.io/${{ secrets.GCP_PROJECT }}/$BACKEND_SERVICE:latest \
+            --platform managed \
+            --region ${{ env.REGION }} \
+            --service-account ${{ secrets.CLOUD_RUN_SA_EMAIL }} \
+            --allow-unauthenticated \
+            --set-env-vars "GCS_BUCKET=${{ secrets.GCS_BUCKET }},USE_SIGNED_URLS=true,SIGNED_URL_EXPIRY=3600,MAX_FILE_SIZE=10485760,MATCH_NOTIFY_PERCENT=70" \
+            --memory 2Gi --timeout 60 --quiet
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Deploy frontend to Firebase Hosting
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        working-directory: project
+        run: |
+          firebase deploy --only hosting --token "$FIREBASE_TOKEN"
